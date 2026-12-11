@@ -28,9 +28,29 @@ function ModalTarefa({
   useEffect(() => {
     if (tarefa) {
       setTexto(tarefa.texto || '');
-      setIdPrioridade(tarefa.idprioridade || tarefa.prioridade || '');
-      setIdUsuario(tarefa.usuario_id || tarefa.usuarioId || '');
-      setIdProjeto(tarefa.projeto_id || tarefa.projetoId || '');
+
+      let prioridadeInicial = tarefa.idprioridade ?? '';
+      if (prioridadeInicial === '' && tarefa.prioridade && Array.isArray(prioridades)) {
+        const encontrada = prioridades.find((p) => {
+          const nome = String(p?.nome ?? p?.titulo ?? p ?? '').toLowerCase();
+          return nome === String(tarefa.prioridade).toLowerCase();
+        });
+        if (encontrada?.id != null) {
+          prioridadeInicial = encontrada.id;
+        }
+      }
+
+      setIdPrioridade(prioridadeInicial !== '' ? String(prioridadeInicial) : '');
+      setIdUsuario(
+        (tarefa.usuario_id ?? tarefa.usuarioId ?? '') !== ''
+          ? String(tarefa.usuario_id ?? tarefa.usuarioId)
+          : ''
+      );
+      setIdProjeto(
+        (tarefa.projeto_id ?? tarefa.projetoId ?? '') !== ''
+          ? String(tarefa.projeto_id ?? tarefa.projetoId)
+          : ''
+      );
       setErros([]);
     } else {
       setTexto('');
@@ -39,31 +59,61 @@ function ModalTarefa({
       setIdProjeto('');
       setErros([]);
     }
-  }, [tarefa, aberto]);
+  }, [tarefa, aberto, prioridades]);
+
+  const prioridadeNumerica = paraNumero(idPrioridade);
+  const usuarioNumerico = paraNumero(idUsuario);
+  const projetoNumerico = paraNumero(idProjeto);
+
+  const formularioCompleto =
+    texto.trim() !== '' &&
+    prioridadeNumerica !== null &&
+    usuarioNumerico !== null &&
+    projetoNumerico !== null;
 
   async function handleSalvar() {
-    setErros([]);
+    const errosValidacao = [];
 
     if (!texto.trim()) {
-      setErros(['O texto da tarefa não pode estar vazio.']);
+      errosValidacao.push('O texto da tarefa não pode estar vazio.');
+    }
+    if (prioridadeNumerica === null) {
+      errosValidacao.push('Selecione uma prioridade.');
+    }
+    if (usuarioNumerico === null) {
+      errosValidacao.push('Selecione um responsável.');
+    }
+    if (projetoNumerico === null) {
+      errosValidacao.push('Selecione um projeto.');
+    }
+
+    if (errosValidacao.length > 0) {
+      setErros(errosValidacao);
       return;
     }
 
+    setErros([]);
     setSalvando(true);
     try {
       await onSalvar({
         id: tarefa?.id,
         texto: texto.trim(),
         coluna: tarefa?.coluna || coluna,
-        idprioridade: paraNumero(idPrioridade),
-        usuario_id: paraNumero(idUsuario),
-        projeto_id: paraNumero(idProjeto),
+        idprioridade: prioridadeNumerica,
+        usuario_id: usuarioNumerico,
+        projeto_id: projetoNumerico,
       });
 
       onFechar();
     } catch (err) {
-      const msgServidor = err.response?.data?.erro?.mensagem || err.response?.data?.mensagem;
-      if (msgServidor) {
+      const msgServidor =
+        err.response?.data?.erro?.mensagem ||
+        err.response?.data?.mensagem ||
+        err.message;
+
+      if (msgServidor && !err.response) {
+        setErros([msgServidor]);
+      } else if (msgServidor) {
         setErros([msgServidor]);
       } else {
         setErros(mensagensDeErro(err));
@@ -91,12 +141,12 @@ function ModalTarefa({
         )}
 
         <input
-          placeholder="Escreva a tarefa..."
+          placeholder="Escreva a tarefa... *"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
         />
 
-        <label>Prioridade:</label>
+        <label>Prioridade: *</label>
         <select
           value={idPrioridade}
           onChange={(e) => setIdPrioridade(e.target.value)}
@@ -105,7 +155,10 @@ function ModalTarefa({
           {Array.isArray(prioridades) &&
             prioridades.map((p, idx) => {
               const valor = typeof p === 'object' ? p?.id ?? '' : p;
-              const textoExibicao = typeof p === 'object' ? p?.nome ?? p?.titulo ?? p?.descricao ?? '' : p;
+              const textoExibicao =
+                typeof p === 'object'
+                  ? p?.nome ?? p?.titulo ?? p?.descricao ?? ''
+                  : p;
               return (
                 <option key={idx} value={valor}>
                   {textoExibicao}
@@ -114,7 +167,7 @@ function ModalTarefa({
             })}
         </select>
 
-        <label>Responsável:</label>
+        <label>Responsável: *</label>
         <select
           value={idUsuario}
           onChange={(e) => setIdUsuario(e.target.value)}
@@ -123,7 +176,8 @@ function ModalTarefa({
           {Array.isArray(usuarios) &&
             usuarios.map((u, idx) => {
               const valor = typeof u === 'object' ? u?.id ?? '' : u;
-              const textoExibicao = typeof u === 'object' ? u?.nome ?? u?.nome_usuario ?? '' : u;
+              const textoExibicao =
+                typeof u === 'object' ? u?.nome ?? u?.nome_usuario ?? '' : u;
               return (
                 <option key={idx} value={valor}>
                   {textoExibicao}
@@ -132,7 +186,7 @@ function ModalTarefa({
             })}
         </select>
 
-        <label>Projeto:</label>
+        <label>Projeto: *</label>
         <select
           value={idProjeto}
           onChange={(e) => setIdProjeto(e.target.value)}
@@ -141,7 +195,10 @@ function ModalTarefa({
           {Array.isArray(projetos) &&
             projetos.map((proj, idx) => {
               const valor = typeof proj === 'object' ? proj?.id ?? '' : proj;
-              const textoExibicao = typeof proj === 'object' ? proj?.nome ?? proj?.descricao ?? '' : proj;
+              const textoExibicao =
+                typeof proj === 'object'
+                  ? proj?.nome ?? proj?.descricao ?? ''
+                  : proj;
               return (
                 <option key={idx} value={valor}>
                   {textoExibicao}
@@ -151,10 +208,19 @@ function ModalTarefa({
         </select>
 
         <div className={styles.botoes}>
-          <button onClick={onFechar} disabled={salvando}>
+          <button type="button" onClick={onFechar} disabled={salvando}>
             Cancelar
           </button>
-          <button onClick={handleSalvar} disabled={salvando}>
+          <button
+            type="button"
+            onClick={handleSalvar}
+            disabled={salvando || !formularioCompleto}
+            title={
+              !formularioCompleto
+                ? 'Preencha todos os campos obrigatórios para salvar'
+                : ''
+            }
+          >
             {salvando ? 'Salvando...' : 'Salvar'}
           </button>
         </div>

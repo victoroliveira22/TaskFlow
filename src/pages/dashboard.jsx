@@ -96,11 +96,31 @@ function Dashboard() {
   }, []);
 
   async function salvarTarefa(dados) {
+    const textoLimpo = String(dados.texto || "").trim();
+    const temPrioridade =
+      dados.idprioridade !== undefined &&
+      dados.idprioridade !== null &&
+      String(dados.idprioridade).trim() !== "";
+    const temUsuario =
+      dados.usuario_id !== undefined &&
+      dados.usuario_id !== null &&
+      String(dados.usuario_id).trim() !== "";
+    const temProjeto =
+      dados.projeto_id !== undefined &&
+      dados.projeto_id !== null &&
+      String(dados.projeto_id).trim() !== "";
+
+    if (!textoLimpo || !temPrioridade || !temUsuario || !temProjeto) {
+      throw new Error(
+        "Preencha todos os campos obrigatórios: título, prioridade, responsável e projeto."
+      );
+    }
+
     const colunaValida = normalizarColuna(dados.coluna || colunaAtiva);
     const prioridadeTexto = normalizarPrioridade(dados.idprioridade);
 
     const payload = {
-      texto: dados.texto,
+      texto: textoLimpo,
       coluna: colunaValida,
       idprioridade: dados.idprioridade,
       prioridade: prioridadeTexto,
