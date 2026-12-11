@@ -23,6 +23,30 @@ function Dashboard() {
     return "afazer";
   }
 
+  function normalizarPrioridade(idprioridade) {
+    if (!idprioridade) return undefined;
+
+    const encontrada = prioridades.find(
+      (p) => String(p.id) === String(idprioridade)
+    );
+
+    const textoBruto = encontrada
+      ? encontrada.nome || encontrada.titulo || encontrada.prioridade || ""
+      : String(idprioridade);
+
+    const limpo = String(textoBruto)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+
+    if (limpo.includes("alta")) return "alta";
+    if (limpo.includes("media")) return "media";
+    if (limpo.includes("baixa")) return "baixa";
+
+    return undefined;
+  }
+
   async function carregarDados() {
     try {
       setCarregando(true);
@@ -73,12 +97,13 @@ function Dashboard() {
 
   async function salvarTarefa(dados) {
     const colunaValida = normalizarColuna(dados.coluna || colunaAtiva);
+    const prioridadeTexto = normalizarPrioridade(dados.idprioridade);
 
     const payload = {
       texto: dados.texto,
       coluna: colunaValida,
       idprioridade: dados.idprioridade,
-      prioridade: dados.idprioridade,
+      prioridade: prioridadeTexto,
       usuario_id: dados.usuario_id,
       projeto_id: dados.projeto_id,
     };
@@ -117,11 +142,15 @@ function Dashboard() {
       if (!tarefaAtual) return;
 
       const colunaValida = normalizarColuna(novaColuna);
+      const prioridadeTexto =
+        normalizarPrioridade(tarefaAtual.idprioridade) ||
+        normalizarPrioridade(tarefaAtual.prioridade);
 
       const payload = {
         texto: tarefaAtual.texto,
         coluna: colunaValida,
         idprioridade: tarefaAtual.idprioridade,
+        prioridade: prioridadeTexto,
         usuario_id: tarefaAtual.usuario_id,
         projeto_id: tarefaAtual.projeto_id,
       };
@@ -132,7 +161,7 @@ function Dashboard() {
       console.error("Detalhes do erro no servidor:", e.response?.data);
       setErro(
         e.response?.data?.erros?.[0] ||
-        e.response?.data?.erro?.mensagem ||
+          e.response?.data?.erro?.mensagem ||
           "Erro ao mover tarefa. Verifique o console."
       );
     }
